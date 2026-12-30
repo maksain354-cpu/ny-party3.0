@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Пульт игрока</title>
+    <link rel="stylesheet" href="theme.css">
+    <style>
+        body {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: flex-start; min-height: 100vh; padding: 0 15px 25px 15px; box-sizing: border-box;
+        }
+        .card {
+            padding: 22px; width: 100%; max-width: 420px; margin: 16px auto;
+            text-align: center; display: none; box-sizing: border-box;
+        }
+        input, textarea {
+            width: 100%; padding: 13px; margin: 8px 0; border-radius: 14px; border: 2px solid rgba(250, 204, 21, 0.35);
+            background: rgba(15, 23, 42, 0.9); color: white; font-size: 1.1rem; box-sizing: border-box;
+        }
+        .avatars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; width: 100%; }
+        .avatar-item {
+            background: rgba(60, 9, 108, 0.75); border: 2px solid rgba(255, 255, 255, 0.35);
+            border-radius: 16px; padding: 8px 4px; cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; box-shadow: 0 4px 0 #10002b; transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+        .avatar-item.selected {
+            border-color: #06d6a0; background: rgba(6, 214, 160, 0.22);
+            box-shadow: 0 4px 0 #007f5f, 0 0 14px rgba(6, 214, 160, 0.45); transform: translateY(-2px);
+        }
+        .avatar-label {
+            font-size: 0.88rem; font-weight: 900; color: #ffffff; margin-top: 6px;
+            width: 100%; text-align: center; line-height: 1.15; text-shadow: 0 2px 0 #10002b;
+        }
+        .btn {
+            display: flex; align-items: center; justify-content: center;
+            width: 100%; min-height: 52px; padding: 14px 20px; font-size: 1.1rem; margin-top: 12px; box-sizing: border-box;
+        }
+        .btn-vote {
+            display: flex; align-items: center; justify-content: flex-start; gap: 12px;
+            width: 100%; min-height: 60px; padding: 14px 18px; margin: 8px 0; box-sizing: border-box;
+            background: linear-gradient(135deg, #3a86ff 0%, #4361ee 100%);
+            color: #ffffff; border: 3px solid #ffffff; border-radius: 18px;
+            box-shadow: 0 6px 0 #10002b; font-family: 'Nunito', sans-serif;
+            font-size: 1.15rem; font-weight: 900; line-height: 1.35; text-align: left;
+            white-space: normal; word-break: break-word; cursor: pointer;
+        }
+        .btn-vote:nth-of-type(4n+1) { background: linear-gradient(135deg, #3a86ff 0%, #4361ee 100%); }
+        .btn-vote:nth-of-type(4n+2) { background: linear-gradient(135deg, #ff006e 0%, #b5179e 100%); }
+        .btn-vote:nth-of-type(4n+3) { background: linear-gradient(135deg, #06d6a0 0%, #007f5f 100%); }
+        .btn-vote:nth-of-type(4n+4) { background: linear-gradient(135deg, #fb5607 0%, #f77f00 100%); }
+        .tool-bar { display: flex; justify-content: space-between; gap: 6px; width: 100%; margin: 6px 0; }
+        .tool-btn {
+            flex: 1; padding: 8px 4px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.25);
+            background: rgba(16, 0, 43, 0.85); color: #ffffff; font-weight: 800; font-size: 0.85rem; cursor: pointer;
+        }
+        .tool-btn.active { border-color: #06d6a0; background: rgba(6, 214, 160, 0.3); color: #ffffff; }
+        .size-bar { display: flex; justify-content: center; gap: 12px; margin: 6px 0; align-items: center; }
+        .size-dot { background: #ffffff; border-radius: 50%; border: 2px solid #10002b; cursor: pointer; opacity: 0.5; }
+        .size-dot.active { opacity: 1; border-color: #06d6a0; box-shadow: 0 0 8px #06d6a0; }
+        .colors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 8px 0; width: 100%; max-width: 290px; }
+        .color-dot { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.3); margin: 0 auto; cursor: pointer; }
+        .color-dot.active { border-color: #ffffff; transform: scale(1.15); box-shadow: 0 0 10px #ffffff; }
+        canvas { background: white; border-radius: 14px; border: 3px solid #ffbe0b; touch-action: none; width: 100%; max-width: 290px; height: 290px; }
+    </style>
+</head>
+<body>
+<div class="garland" id="phone-garland"></div>
+
+<div id="phone-timer-bar" style="display:none; width:100%; max-width:420px; background:rgba(15,23,42,0.92); border:2px solid #38bdf8; border-radius:16px; padding:8px 14px; margin-top:8px; box-sizing:border-box; box-shadow:0 4px 12px rgba(0,0,0,0.5);">
+    <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:900; color:#e2e8f0; margin-bottom:5px;">
+        <span>ОСТАЛОСЬ ВРЕМЕНИ:</span>
+        <span id="phone-timer-text" style="color:#fde68a;">0 сек</span>
+    </div>
+    <div style="width:100%; height:8px; background:rgba(255,255,255,0.12); border-radius:8px; overflow:hidden;">
+        <div id="phone-timer-fill" style="width:100%; height:100%; background:linear-gradient(90deg, #06d6a0, #38bdf8); transition:width 0.95s linear;"></div>
+    </div>
+</div>
+
+<div class="card festive-panel" id="login-screen">
+    <h2 class="gold-title" style="font-size: 1.7rem; margin: 0 0 8px 0;">НОВОГОДНИЙ ПЕРЕПОЛОХ</h2>
+    <input type="text" id="room-input" placeholder="Код комнаты (4 буквы)" maxlength="4" style="text-transform: uppercase; text-align: center;">
+    <input type="text" id="name-input" placeholder="Ваше имя" maxlength="14" style="text-align: center;">
+    <div style="font-size: 0.9rem; color: #cbd5e1; margin-top: 6px; font-weight: 800;">Выберите персонажа:</div>
+    <div class="avatars" id="avatar-grid"></div>
+    <div style="font-size: 0.9rem; color: #cbd5e1; margin-top: 8px; font-weight: 800;">Выберите цвет карточки:</div>
+    <div id="player-color-picker" style="display: flex; justify-content: center; gap: 12px; margin: 8px 0 4px 0;"></div>
+    <button id="join-btn" class="btn btn-festive" onclick="joinGame()">ВОЙТИ В ИГРУ</button>
+</div>
+
+<div class="card vip-pass-card" id="wait-screen">
+    <div class="pass-hole"></div>
+    <div class="pass-holo-shine"></div>
+    <div class="vip-badge-top">VIP-ГОСТЬ ВЕЧЕРИНКИ</div>
+    <div class="avatar-stage">
+        <div class="orbit-ring"></div>
+        <div class="avatar-spotlight"><div id="my-avatar-box"></div></div>
+        <div class="ready-sticker">В ЭФИРЕ</div>
+    </div>
+    <h2 id="my-name" class="gold-title pass-player-name"></h2>
+    <div class="status-pill"><span class="pulse-dot"></span><span id="wait-msg">Вы в игре! Смотрите на экран ТВ</span></div>
+    <div class="waiting-dots"><span></span><span></span><span></span></div>
+    <div style="margin-top: 18px; width: 100%; border-top: 1px solid rgba(255,255,255,0.15); padding-top: 12px;">
+        <div style="font-size: 0.8rem; color: #cbd5e1; font-weight: 800; margin-bottom: 8px;">Отправить реакцию на экран:</div>
+        <div style="display: flex; justify-content: center; gap: 10px;">
+            <button onclick="sendReaction('🔥')" style="font-size: 1.5rem; padding: 8px 14px; border-radius: 14px; border: 2px solid #fde68a; background: rgba(15,23,42,0.8); cursor: pointer;">🔥</button>
+            <button onclick="sendReaction('😂')" style="font-size: 1.5rem; padding: 8px 14px; border-radius: 14px; border: 2px solid #fde68a; background: rgba(15,23,42,0.8); cursor: pointer;">😂</button>
+            <button onclick="sendReaction('👏')" style="font-size: 1.5rem; padding: 8px 14px; border-radius: 14px; border: 2px solid #fde68a; background: rgba(15,23,42,0.8); cursor: pointer;">👏</button>
+            <button onclick="sendReaction('😱')" style="font-size: 1.5rem; padding: 8px 14px; border-radius: 14px; border: 2px solid #fde68a; background: rgba(15,23,42,0.8); cursor: pointer;">😱</button>
+        </div>
+        <div style="font-size: 0.8rem; color: #fde68a; font-weight: 800; margin: 12px 0 8px 0;">Студийный пульт звуков (на ТВ):</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button onclick="sendSound('drumroll', '🥁')" style="font-size: 0.9rem; font-weight: 800; color: #fff; padding: 8px; border-radius: 12px; border: 1.5px solid #38bdf8; background: rgba(15,23,42,0.85); cursor: pointer;">🥁 Дробь</button>
+            <button onclick="sendSound('glasses', '🥂')" style="font-size: 0.9rem; font-weight: 800; color: #fff; padding: 8px; border-radius: 12px; border: 1.5px solid #38bdf8; background: rgba(15,23,42,0.85); cursor: pointer;">🥂 Бокалы</button>
+            <button onclick="sendSound('laugh', '🤣')" style="font-size: 0.9rem; font-weight: 800; color: #fff; padding: 8px; border-radius: 12px; border: 1.5px solid #38bdf8; background: rgba(15,23,42,0.85); cursor: pointer;">🤣 Смех зала</button>
+            <button onclick="sendSound('horn', '🎺')" style="font-size: 0.9rem; font-weight: 800; color: #fff; padding: 8px; border-radius: 12px; border: 1.5px solid #38bdf8; background: rgba(15,23,42,0.85); cursor: pointer;">🎺 Фанфары</button>
+        </div>
+        <button id="sabotage-open-btn" onclick="openSabotageMenu()" style="margin-top: 12px; width: 100%; padding: 11px; border-radius: 14px; border: 2px solid #bae6fd; background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; font-weight: 900; font-size: 0.95rem; cursor: pointer;">
+            ❄️ Заморозить соперника (1 раз за игру)
+        </button>
+    </div>
+</div>
+<div class="card festive-panel" id="r1-write-card">
+    <div style="color: #cbd5e1; font-size: 0.95rem; font-weight: 800;" id="r1-step">Вопрос 1 из 3</div>
+    <h3 id="r1-prompt-text" class="gold-title" style="font-size: 1.3rem;"></h3>
+    <textarea id="r1-answer-input" rows="3" placeholder="Напишите смешной ответ..." maxlength="90"></textarea>
+    <button class="btn btn-festive btn-round-1" onclick="submitR1Answer()">Отправить ответ</button>
+</div>
+
+<div class="card festive-panel" id="r1-vote-card">
+    <h3 class="gold-title" style="font-size: 1.35rem; margin-top: 0;">Выберите самый смешной ответ:</h3>
+    <div id="r1-vote-options" style="width: 100%;"></div>
+</div>
+
+<div class="card festive-panel" id="r2-draw-card">
+    <div id="r2-secret-badge" style="background: rgba(16,0,43,0.9); border: 2px solid #06d6a0; padding: 10px; border-radius: 14px; margin-bottom: 8px; font-weight: 900; width: 100%; box-sizing: border-box;"></div>
+    <div class="tool-bar" id="tool-bar">
+        <button class="tool-btn active" onclick="setTool('brush', this)">Кисть</button>
+        <button class="tool-btn" onclick="setTool('marker', this)">Маркер</button>
+        <button class="tool-btn" onclick="setTool('eraser', this)">Ластик</button>
+        <button class="tool-btn" onclick="fillCanvas()">Заливка</button>
+    </div>
+    <div class="size-bar" id="size-bar">
+        <span style="font-size: 0.8rem; color: #cbd5e1; font-weight: 800;">Размер:</span>
+        <div class="size-dot" style="width: 12px; height: 12px;" onclick="setBrushSize(3, this)"></div>
+        <div class="size-dot active" style="width: 18px; height: 18px;" onclick="setBrushSize(7, this)"></div>
+        <div class="size-dot" style="width: 26px; height: 26px;" onclick="setBrushSize(15, this)"></div>
+    </div>
+    <div class="colors" id="color-picker"></div>
+    <canvas id="phone-canvas" width="290" height="290"></canvas>
+    <div style="display: flex; gap: 10px; width: 100%; margin-top: 8px;">
+        <button class="btn" style="flex: 1; background: #475569; color: white; border: 2px solid rgba(255,255,255,0.2); border-radius: 14px; margin-top: 0;" onclick="clearPhoneCanvas()">Очистить</button>
+        <button class="btn btn-festive btn-round-2" style="flex: 1.5; margin-top: 0;" onclick="submitR2Drawing()">Готово</button>
+    </div>
+</div>
+
+<div class="card festive-panel" id="r2-vote-card">
+    <h3 class="gold-title" style="font-size: 1.35rem; margin-top: 0;">Кто из них Тайный Гринч?</h3>
+    <div id="grinch-candidates" style="width: 100%;"></div>
+</div>
+
+<div class="card festive-panel" id="r3-bluff-write-card">
+    <div style="color: #90e0ef; font-size: 0.9rem; font-weight: 800; letter-spacing: 1px;">СЕКРЕТНОЕ ДОСЬЕ</div>
+    <h3 id="r3-bluff-question" class="gold-title" style="font-size: 1.25rem; margin: 10px 0;"></h3>
+    <input type="text" id="r3-bluff-input" placeholder="Впишите правдоподобную ложь..." maxlength="45" style="text-align: center;">
+    <button class="btn btn-festive btn-round-3" onclick="submitR3Bluff()">Запутать игроков</button>
+</div>
+
+<div class="card festive-panel" id="r3-bluff-vote-card">
+    <h3 class="gold-title" style="font-size: 1.3rem; margin-top: 0;">Где настоящая правда?</h3>
+    <div id="bluff-options" style="width: 100%;"></div>
+</div>
+
+<div class="card festive-panel" id="r4-blitz-card">
+    <div style="color: #90e0ef; font-size: 0.9rem; font-weight: 800;" id="blitz-step-phone">Вопрос 1 из 5</div>
+    <h3 id="blitz-q-phone" class="gold-title" style="font-size: 1.25rem; margin: 8px 0 12px 0;"></h3>
+    <div id="blitz-options-phone" style="width: 100%;"></div>
+</div>
+<div class="card festive-panel" id="r5-write-card">
+    <h3 class="gold-title" style="font-size: 1.3rem; margin-top: 0;">Придумайте подпись к рисунку на экране:</h3>
+    <textarea id="r5-caption-input" rows="3" placeholder="Ваша смешная подпись..." maxlength="85"></textarea>
+    <button class="btn btn-festive btn-round-4" onclick="submitR5Caption()">Отправить в финал</button>
+</div>
+
+<div class="card festive-panel" id="r5-vote-card">
+    <h3 class="gold-title" style="font-size: 1.3rem; margin-top: 0;">Выберите лучший мем вечера:</h3>
+    <div id="meme-options" style="width: 100%;"></div>
+</div>
+
+<div class="card festive-panel" id="who-vote-card">
+    <div style="color: #90e0ef; font-size: 0.9rem; font-weight: 800;" id="who-step-phone">Вопрос 1 из 3</div>
+    <h3 id="who-q-phone" class="gold-title" style="font-size: 1.25rem; margin: 8px 0 12px 0;"></h3>
+    <div id="who-options-phone" style="width: 100%;"></div>
+</div>
+
+<div class="card festive-panel" id="bet-card">
+    <div style="color: #fde68a; font-size: 0.9rem; font-weight: 900;">ФИНАЛЬНЫЙ РИСК</div>
+    <h3 class="gold-title" style="font-size: 1.3rem; margin: 8px 0;">Сделайте тайную ставку!</h3>
+    <p id="bet-balance-text" style="font-size: 0.95rem; color: #cbd5e1; margin: 4px 0 12px 0;">Ваш банк: 0 очков</p>
+    <div id="bet-options" style="width: 100%; display: flex; flex-direction: column; gap: 8px;"></div>
+</div>
+
+<div class="card festive-panel" id="sabotage-card">
+    <h3 class="gold-title" style="font-size: 1.3rem; margin-top: 0;">Кого заморозить инеем?</h3>
+    <div id="sabotage-targets" style="width: 100%;"></div>
+    <button class="btn" style="background: #475569; color: white; border-radius: 14px;" onclick="closeSabotageMenu()">Отмена</button>
+</div>
+
+<div class="card festive-panel" id="croc-actor-card">
+    <div style="color: #06d6a0; font-size: 0.9rem; font-weight: 900; letter-spacing: 1px;">ВАШ ВЫХОД!</div>
+    <div style="font-size: 0.95rem; color: #cbd5e1; margin-top: 4px;">Покажите жестами без слов:</div>
+    <div id="croc-secret-word" style="background: rgba(15,23,42,0.92); border: 2px solid #fde68a; border-radius: 16px; padding: 14px; margin: 10px 0; font-size: 1.25rem; font-weight: 900; color: #fef08a;"></div>
+    <div id="croc-prep-controls" style="width: 100%;">
+        <button class="btn btn-festive" onclick="startCrocActing()" style="margin-bottom: 8px;">Я в центре — НАЧАТЬ ПОКАЗ!</button>
+        <button id="croc-reroll-btn" class="btn" style="background: #334155; color: #fde68a; border: 1.5px solid #fde68a; border-radius: 14px; margin-top: 0; font-size: 0.9rem;" onclick="rerollCrocWord()">🔄 Другое задание (1 раз)</button>
+    </div>
+    <div id="croc-live-controls" style="display: none; width: 100%;">
+        <div style="font-size: 0.9rem; color: #cbd5e1; font-weight: 800; margin: 6px 0;">Кто первым угадал?</div>
+        <div id="croc-guessers" style="width: 100%;"></div>
+        <button class="btn" style="background: #475569; color: white; border-radius: 14px; margin-top: 8px;" onclick="Network.sendToHost({ type: 'CROC_SOLVED', winnerId: null })">Никто не угадал</button>
+    </div>
+</div>
+
+<div id="frost-overlay" onclick="tapIce()" style="display:none; position:fixed; inset:0; z-index:9999; background:radial-gradient(circle, rgba(186,230,253,0.88) 0%, rgba(14,165,233,0.95) 60%, rgba(3,105,161,0.98) 100%); flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; user-select:none; cursor:pointer;">
+    <div style="font-size: 4rem; margin-bottom: 10px;">❄️🧊❄️</div>
+    <h2 style="font-family:'Rubik',sans-serif; color:#0f172a; font-size:1.7rem; font-weight:900; margin:0 0 8px 0;">ВАС ЗАМОРОЗИЛИ!</h2>
+    <p id="frost-attacker" style="color:#0c4a6e; font-weight:900; font-size:1.05rem; margin:0 0 18px 0;">Соперник напустил иней на экран</p>
+    <div style="background:#0f172a; color:#fef08a; padding:12px 22px; border-radius:50px; font-weight:900; font-size:1.1rem; border:2px solid #ffffff;">
+        Тапайте по льду! Осталось: <span id="ice-taps">8</span>
+    </div>
+</div>
+
+<script src="data.js"></script>
+<script src="avatars.js"></script>
+<script src="network.js?v=30"></script>
+<script>
+    let selectedAvatar = 'santa', strokeColor = '#000000', currentTool = 'brush', brushSize = 7;
+    let isDrawing = false, lastPos = null, drawingSent = false, selectedTheme = 0;
+    let lastReactionTime = 0, lastSoundTime = 0, joinConfirmed = false, lastSeq = 0;
+    let sabotageUsed = false, prevScreenId = 'wait-screen', iceHp = 0, phoneTimerInt = null;
+
+    function sendSound(effect, icon) {
+        if (Date.now() - lastSoundTime < 1200) return;
+        lastSoundTime = Date.now();
+        Network.sendToHost({ type: 'SOUNDBOARD', effect: effect, icon: icon });
+    }
+
+    function sendReaction(emoji) {
+        if (Date.now() - lastReactionTime < 500) return;
+        lastReactionTime = Date.now();
+        Network.sendToHost({ type: 'REACTION', emoji: emoji });
+    }
+
+    const playerThemes = Array.of(
+        { name: 'Сапфир', grad: 'linear-gradient(160deg, #2563eb 0%, #1e3a8a 100%)', border: '#93c5fd' },
+        { name: 'Аметист', grad: 'linear-gradient(160deg, #7c3aed 0%, #4c1d95 100%)', border: '#d8b4fe' },
+        { name: 'Изумруд', grad: 'linear-gradient(160deg, #059669 0%, #064e3b 100%)', border: '#6ee7b7' },
+        { name: 'Рубин', grad: 'linear-gradient(160deg, #e11d48 0%, #881337 100%)', border: '#fda4af' },
+        { name: 'Янтарь', grad: 'linear-gradient(160deg, #d97706 0%, #78350f 100%)', border: '#fde68a' },
+        { name: 'Бирюза', grad: 'linear-gradient(160deg, #0891b2 0%, #164e63 100%)', border: '#67e8f9' }
+    );
+
+    const pColorBox = document.getElementById('player-color-picker');
+    playerThemes.forEach((th, idx) => {
+        const dot = document.createElement('div');
+        dot.style.cssText = `width: 34px; height: 34px; border-radius: 50%; background: ${th.grad}; border: 3px solid ${idx === 0 ? '#ffffff' : 'rgba(255,255,255,0.25)'}; cursor: pointer; transform: ${idx === 0 ? 'scale(1.15)' : 'scale(1)'}; transition: 0.15s;`;
+        dot.onclick = () => {
+            selectedTheme = idx;
+            Array.from(pColorBox.children).forEach((el, i) => {
+                el.style.borderColor = i === idx ? '#ffffff' : 'rgba(255,255,255,0.25)';
+                el.style.transform = i === idx ? 'scale(1.15)' : 'scale(1)';
+            });
+        };
+        pColorBox.appendChild(dot);
+    });
+
+    function showCard(id) {
+        document.querySelectorAll('.card').forEach(c => c.style.setProperty('display', 'none', 'important'));
+        const target = document.getElementById(id);
+        if (target) {
+            target.style.setProperty('display', 'flex', 'important');
+            target.style.flexDirection = 'column';
+            target.style.alignItems = 'center';
+        }
+        window.scrollTo(0, 0);
+    }
+
+    showCard('login-screen');
+
+    const g = document.getElementById('phone-garland');
+    for (let i = 0; i < 14; i++) { const b = document.createElement('div'); b.className = 'bulb'; g.appendChild(b); }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('room')) document.getElementById('room-input').value = urlParams.get('room');
+
+    const grid = document.getElementById('avatar-grid');
+    Avatars.list.forEach((av, idx) => {
+        const item = document.createElement('div');
+        item.className = 'avatar-item' + (idx === 0 ? ' selected' : '');
+        item.innerHTML = `${Avatars.renderImg(av.id, 74)}<span class="avatar-label">${av.name}</span>`;
+        item.onclick = () => {
+            document.querySelectorAll('.avatar-item').forEach(el => el.classList.remove('selected'));
+            item.classList.add('selected');
+            selectedAvatar = av.id;
+        };
+        grid.appendChild(item);
+    });
+
+    const palette = Array.of('#000000', '#64748b', '#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899', '#854d0e', '#ffedd5');
+    palette.forEach((col, i) => {
+        const dot = document.createElement('div');
+        dot.className = 'color-dot' + (i === 0 ? ' active' : '');
+        dot.style.background = col;
+        dot.onclick = () => {
+            document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+            dot.classList.add('active');
+            strokeColor = col;
+            if (currentTool === 'eraser') setTool('brush', document.querySelector('#tool-bar .tool-btn'));
+        };
+        document.getElementById('color-picker').appendChild(dot);
+    });
+
+    function joinGame() {
+        const code = document.getElementById('room-input').value.trim().toUpperCase();
+        const name = document.getElementById('name-input').value.trim();
+        if (code.length !== 4) { alert('Введите 4-значный код комнаты с экрана!'); return; }
+        if (!name) { alert('Введите ваше имя!'); return; }
+
+        const btn = document.getElementById('join-btn');
+        btn.disabled = true;
+        btn.innerText = 'ПОДКЛЮЧАЕМСЯ...';
+        joinConfirmed = false;
+        lastSeq = 0;
+
+        const resetBtn = () => { btn.disabled = false; btn.innerText = 'ВОЙТИ В ИГРУ'; };
+        const connTimeout = setTimeout(() => {
+            if (!joinConfirmed && btn.innerText === 'ПОДКЛЮЧАЕМСЯ...') {
+                resetBtn();
+                alert('Нет ответа от экрана ТВ. Проверьте код комнаты и интернет!');
+            }
+        }, 9000);
+
+        const joinPayload = { type: 'JOIN', name: name, avatar: selectedAvatar, theme: playerThemes.at(selectedTheme) };
+        window.__ny27JoinPayload = joinPayload;
+        Network.connectToHost(code,
+            () => {
+                clearTimeout(connTimeout);
+                Network.sendToHost(joinPayload);
+            },
+            (data) => handleHostMessage(data),
+            () => { clearTimeout(connTimeout); document.getElementById('wait-msg').innerText = 'Связь восстанавливается…'; showCard('wait-screen'); },
+            () => { clearTimeout(connTimeout); resetBtn(); }
+        );
+    }
+    function handleHostMessage(data) {
+        if (data.type === 'ERROR') { alert(data.msg || 'Не удалось войти в комнату'); const btn = document.getElementById('join-btn'); if (btn) { btn.disabled = false; btn.innerText = 'ВОЙТИ В ИГРУ'; } return; }
+        if (data.type === 'JOINED') {
+            joinConfirmed = true;
+            lastSeq = 0;
+            const waitCard = document.getElementById('wait-screen');
+            if (data.player && data.player.theme) {
+                waitCard.style.setProperty('background', data.player.theme.grad, 'important');
+                waitCard.style.setProperty('border-color', data.player.theme.border, 'important');
+            }
+            document.getElementById('my-avatar-box').innerHTML = Avatars.renderImg(data.player.avatar, 116);
+            document.getElementById('my-name').innerText = data.player.name;
+            showCard('wait-screen');
+            return;
+        }
+
+        if (data._seq) {
+            if (data._seq <= lastSeq) return;
+            lastSeq = data._seq;
+        }
+
+        if (data.type === 'WAIT') {
+            document.getElementById('wait-msg').innerText = data.msg;
+            showCard('wait-screen');
+        }
+        else if (data.type === 'RESET_GAME') {
+            sabotageUsed = false;
+            lastSeq = 0;
+            const sBtn = document.getElementById('sabotage-open-btn');
+            if (sBtn) { sBtn.disabled = false; sBtn.innerText = '❄️ Заморозить соперника (1 раз за игру)'; sBtn.style.opacity = '1'; }
+        }
+        else if (data.type === 'TIMER_START') { startPhoneTimer(data.seconds); }
+        else if (data.type === 'TIMER_STOP') { stopPhoneTimer(); }
+        else if (data.type === 'R1_WRITE') {
+            document.getElementById('r1-step').innerText = data.step;
+            document.getElementById('r1-prompt-text').innerText = data.question;
+            document.getElementById('r1-answer-input').value = '';
+            showCard('r1-write-card');
+        }
+        else if (data.type === 'R1_VOTE') {
+            const box = document.getElementById('r1-vote-options');
+            box.innerHTML = '';
+            data.options.forEach(opt => {
+                const b = document.createElement('button');
+                b.className = 'btn-vote';
+                b.innerText = `«${opt.text}»`;
+                b.onclick = () => {
+                    Network.sendToHost({ type: 'R1_CAST_VOTE', authorId: opt.id });
+                    document.getElementById('wait-msg').innerText = 'Голос принят!';
+                    showCard('wait-screen');
+                };
+                box.appendChild(b);
+            });
+            showCard('r1-vote-card');
+        }
+        else if (data.type === 'R2_DRAW_START') {
+            drawingSent = false; clearPhoneCanvas();
+            const badge = document.getElementById('r2-secret-badge');
+            if (data.isGrinch) {
+                badge.style.borderColor = '#ff006e';
+                badge.innerHTML = `<div style="color:#ff006e;">ВЫ — ТАЙНЫЙ ГРИНЧ!</div><div style="font-size:0.85rem; color:#cbd5e1;">Тема: ${data.category}. Вы не знаете слово — притворитесь своим!</div>`;
+            } else {
+                badge.style.borderColor = '#06d6a0';
+                badge.innerHTML = `<div style="color:#06d6a0;">Нарисуйте: ${data.word}</div><div style="font-size:0.85rem; color:#cbd5e1;">Не выдайте слово Гринчу!</div>`;
+            }
+            showCard('r2-draw-card');
+        }
+        else if (data.type === 'R2_FORCE_SUBMIT') { if (!drawingSent) submitR2Drawing(); }
+        else if (data.type === 'R2_VOTE') {
+            const box = document.getElementById('grinch-candidates');
+            box.innerHTML = '';
+            data.candidates.forEach(c => {
+                const b = document.createElement('button');
+                b.className = 'btn-vote';
+                b.innerHTML = `${Avatars.renderImg(c.avatar, 44)} <span>${c.name}</span>`;
+                b.onclick = () => {
+                    Network.sendToHost({ type: 'R2_CAST_VOTE', suspectId: c.id });
+                    document.getElementById('wait-msg').innerText = 'Подозрение отправлено!';
+                    showCard('wait-screen');
+                };
+                box.appendChild(b);
+            });
+            showCard('r2-vote-card');
+        }
+        else if (data.type === 'R3_BLUFF_WRITE') {
+            document.getElementById('r3-bluff-question').innerText = data.question;
+            document.getElementById('r3-bluff-input').value = '';
+            showCard('r3-bluff-write-card');
+        }
+        else if (data.type === 'R3_BLUFF_VOTE') {
+            const box = document.getElementById('bluff-options');
+            box.innerHTML = '';
+            data.options.forEach(opt => {
+                const b = document.createElement('button');
+                b.className = 'btn-vote';
+                b.innerText = opt.text;
+                b.onclick = () => {
+                    Network.sendToHost({ type: 'R3_BLUFF_CAST_VOTE', choiceId: opt.id });
+                    document.getElementById('wait-msg').innerText = 'Выбор сделан!';
+                    showCard('r3-bluff-vote-card');
+                };
+                box.appendChild(b);
+            });
+            showCard('r3-bluff-vote-card');
+        }
+        else if (data.type === 'R4_BLITZ_Q') {
+            document.getElementById('blitz-step-phone').innerText = data.step;
+            document.getElementById('blitz-q-phone').innerText = data.q;
+            const box = document.getElementById('blitz-options-phone');
+            box.innerHTML = '';
+            data.options.forEach((optText, idx) => {
+                const b = document.createElement('button');
+                b.className = 'btn-vote';
+                b.innerText = optText;
+                b.onclick = () => {
+                    Network.sendToHost({ type: 'R4_BLITZ_ANSWER', optionIdx: idx });
+                    document.getElementById('wait-msg').innerText = 'Ответ принят!';
+                    showCard('wait-screen');
+                };
+                box.appendChild(b);
+            });
+            showCard('r4-blitz-card');
+        }
+        else if (data.type === 'WHO_VOTE') {
+            document.getElementById('who-step-phone').innerText = data.step;
+            document.getElementById('who-q-phone').innerText = data.question;
+            const box = document.getElementById('who-options-phone');
+            box.innerHTML = '';
+            data.candidates.forEach(c => {
+                const b = document.createElement('button');
+                b.className = 'btn-vote';
+                b.innerHTML = `${Avatars.renderImg(c.avatar, 44)} <span>${c.name}</span>`;
+                b.onclick = () => {
+                    Network.sendToHost({ type: 'WHO_CAST_VOTE', targetId: c.id });
+                    document.getElementById('wait-msg').innerText = 'Голос засчитан!';
+                    showCard('wait-screen');
+                };
+                box.appendChild(b);
+            });
+            showCard('who-vote-card');
+        }
+        else if (data.type === 'CROC_ACTOR') {
+            document.getElementById('croc-secret-word').innerText = data.word;
+            document.getElementById('croc-prep-controls').style.display = 'block';
+            document.getElementById('croc-live-controls').style.display = 'none';
+            const rBtn = document.getElementById('croc-reroll-btn');
+            if (rBtn) { rBtn.disabled = false; rBtn.style.opacity = '1'; }
+            const box = document.getElementById('croc-guessers');
+            box.innerHTML = '';
+            data.players.forEach(p => {
+                const b = document.createElement('button');
+                b.className = 'btn-vote';
+                b.innerHTML = `${Avatars.renderImg(p.avatar, 40)} <span>Угадал: ${p.name}</span>`;
+                b.onclick = () => {
+                    Network.sendToHost({ type: 'CROC_SOLVED', winnerId: p.id });
+                    document.getElementById('wait-msg').innerText = 'Отлично сыграно!';
+                    showCard('wait-screen');
+                };
+                box.appendChild(b);
+            });
+            showCard('croc-actor-card');
+        }
+        else if (data.type === 'CROC_WORD_UPDATED') { document.getElementById('croc-secret-word').innerText = data.word; }
+        else if (data.type === 'MAKE_BET') {
+            const score = Math.max(0, data.score || 0);
+            document.getElementById('bet-balance-text').innerText = `Ваш текущий банк: ${score} очков`;
+            const box = document.getElementById('bet-options');
+            box.innerHTML = '';
+            Array.of(
+                { label: 'Осторожно: 0 очков', val: 0 },
+                { label: `Уверенно (25%): ${Math.round(score * 0.25)}`, val: Math.round(score * 0.25) },
+                { label: `Рискнуть (50%): ${Math.round(score * 0.5)}`, val: Math.round(score * 0.5) },
+                { label: `🔥 ВА-БАНК (100%): ${score}`, val: score }
+            ).forEach(p => {
+                const b = document.createElement('button');
+                b.className = 'btn-vote';
+                b.innerText = p.label;
+                b.onclick = () => {
+                    Network.sendToHost({ type: 'PLACE_BET', amount: p.val });
+                    document.getElementById('wait-msg').innerText = `Ставка ${p.val} принята!`;
+                    showCard('wait-screen');
+                };
+                box.appendChild(b);
+            });
+            showCard('bet-card');
+        }
+        else if (data.type === 'R5_WRITE') { document.getElementById('r5-caption-input').value = ''; showCard('r5-write-card'); }
+        else if (data.type === 'R5_VOTE') {
+            const box = document.getElementById('meme-options');
+            box.innerHTML = '';
+            data.options.forEach(opt => {
+                const b = document.createElement('button');
+                b.className = 'btn-vote';
+                b.innerText = `«${opt.text}»`;
+                b.onclick = () => {
+                    Network.sendToHost({ type: 'R5_CAST_VOTE', authorId: opt.id });
+                    document.getElementById('wait-msg').innerText = 'Голос в финале принят!';
+                    showCard('wait-screen');
+                };
+                box.appendChild(b);
+            });
+            showCard('r5-vote-card');
+        }
+        else if (data.type === 'TARGETS_LIST') {
+            const box = document.getElementById('sabotage-targets');
+            box.innerHTML = '';
+            data.targets.forEach(t => {
+                const b = document.createElement('button');
+                b.className = 'btn-vote';
+                b.innerHTML = `${Avatars.renderImg(t.avatar, 42)} <span>❄️ ${t.name}</span>`;
+                b.onclick = () => {
+                    sabotageUsed = true;
+                    const sBtn = document.getElementById('sabotage-open-btn');
+                    if (sBtn) { sBtn.disabled = true; sBtn.innerText = '❄️ Заморозка использована'; sBtn.style.opacity = '0.5'; }
+                    Network.sendToHost({ type: 'SABOTAGE', targetId: t.id });
+                    showCard(prevScreenId);
+                };
+                box.appendChild(b);
+            });
+            showCard('sabotage-card');
+        }
+        else if (data.type === 'FROST_ATTACK') { triggerFrost(data.fromName); }
+    }
+    function submitR1Answer() {
+        Network.sendToHost({ type: 'R1_ANSWER', text: document.getElementById('r1-answer-input').value });
+        document.getElementById('wait-msg').innerText = 'Ответ отправлен!';
+        showCard('wait-screen');
+    }
+
+    const canvas = document.getElementById('phone-canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    function setTool(tool, btn) {
+        currentTool = tool;
+        document.querySelectorAll('#tool-bar .tool-btn').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+    }
+    function setBrushSize(sz, dot) {
+        brushSize = sz;
+        document.querySelectorAll('#size-bar .size-dot').forEach(d => d.classList.remove('active'));
+        if (dot) dot.classList.add('active');
+    }
+    function clearPhoneCanvas() { ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const t = e.touches ? e.touches.item(0) : e;
+        return { x: (t.clientX - rect.left) * (canvas.width / rect.width), y: (t.clientY - rect.top) * (canvas.height / rect.height) };
+    }
+    function fillCanvas() {
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const d = imgData.data;
+        const hex = strokeColor.replace('#', '');
+        const fr = parseInt(hex.substring(0, 2), 16), fg = parseInt(hex.substring(2, 4), 16), fb = parseInt(hex.substring(4, 6), 16);
+        const sr = d.at(0), sg = d.at(1), sb = d.at(2);
+        if (sr === fr && sg === fg && sb === fb) return;
+        const stack = Array.of(Array.of(0, 0)), seen = new Uint8Array(canvas.width * canvas.height);
+        while (stack.length) {
+            const pt = stack.pop();
+            const x = pt.at(0), y = pt.at(1);
+            if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) continue;
+            const idx = y * canvas.width + x;
+            if (seen[idx]) continue;
+            const p = idx * 4;
+            if (Math.abs(d[p] - sr) < 35 && Math.abs(d[p + 1] - sg) < 35 && Math.abs(d[p + 2] - sb) < 35) {
+                seen[idx] = 1; d[p] = fr; d[p + 1] = fg; d[p + 2] = fb; d[p + 3] = 255;
+                stack.push(Array.of(x + 1, y), Array.of(x - 1, y), Array.of(x, y + 1), Array.of(x, y - 1));
+            }
+        }
+        ctx.putImageData(imgData, 0, 0);
+    }
+    const startDraw = (e) => { isDrawing = true; lastPos = getPos(e); draw(e); };
+    const endDraw = () => { isDrawing = false; lastPos = null; ctx.beginPath(); };
+    const draw = (e) => {
+        if (!isDrawing) return;
+        if (e.cancelable) e.preventDefault();
+        const pos = getPos(e);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        if (currentTool === 'eraser') { ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = brushSize * 1.8; }
+        else if (currentTool === 'marker') { ctx.globalAlpha = 0.35; ctx.strokeStyle = strokeColor; ctx.lineWidth = brushSize * 1.6; }
+        else { ctx.globalAlpha = 1; ctx.strokeStyle = strokeColor; ctx.lineWidth = brushSize; }
+        ctx.beginPath(); ctx.moveTo(lastPos ? lastPos.x : pos.x, lastPos ? lastPos.y : pos.y); ctx.lineTo(pos.x, pos.y); ctx.stroke();
+        lastPos = pos;
+    };
+    canvas.addEventListener('mousedown', startDraw); canvas.addEventListener('mouseup', endDraw); canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('touchstart', startDraw, { passive: false }); canvas.addEventListener('touchend', endDraw); canvas.addEventListener('touchmove', draw, { passive: false });
+
+    function submitR2Drawing() {
+        if (drawingSent) return;
+        drawingSent = true;
+        const tmp = document.createElement('canvas'); tmp.width = 180; tmp.height = 180;
+        const tctx = tmp.getContext('2d'); tctx.fillStyle = '#ffffff'; tctx.fillRect(0, 0, 180, 180);
+        tctx.drawImage(canvas, 0, 0, 180, 180);
+        Network.sendToHost({ type: 'R2_DRAWING', imgData: tmp.toDataURL('image/jpeg', 0.55) });
+        document.getElementById('wait-msg').innerText = 'Рисунок отправлен на экран';
+        showCard('wait-screen');
+    }
+    function submitR3Bluff() {
+        Network.sendToHost({ type: 'R3_BLUFF_ANSWER', text: document.getElementById('r3-bluff-input').value });
+        document.getElementById('wait-msg').innerText = 'Ваша версия принята!';
+        showCard('wait-screen');
+    }
+    function submitR5Caption() {
+        Network.sendToHost({ type: 'R5_CAPTION', text: document.getElementById('r5-caption-input').value });
+        document.getElementById('wait-msg').innerText = 'Подпись принята в финал!';
+        showCard('wait-screen');
+    }
+    function startCrocActing() {
+        document.getElementById('croc-prep-controls').style.display = 'none';
+        document.getElementById('croc-live-controls').style.display = 'block';
+        Network.sendToHost({ type: 'CROC_BEGIN_SHOW' });
+    }
+    function rerollCrocWord() {
+        const rBtn = document.getElementById('croc-reroll-btn');
+        if (rBtn) { rBtn.disabled = true; rBtn.style.opacity = '0.45'; }
+        Network.sendToHost({ type: 'CROC_REROLL' });
+    }
+    function openSabotageMenu() {
+        if (sabotageUsed) return;
+        const active = Array.from(document.querySelectorAll('.card')).find(c => c.style.display === 'flex');
+        if (active) prevScreenId = active.id;
+        Network.sendToHost({ type: 'GET_TARGETS' });
+    }
+    function closeSabotageMenu() { showCard(prevScreenId); }
+    function triggerFrost(fromName) {
+        iceHp = 8;
+        document.getElementById('frost-attacker').innerText = `${fromName} заморозил ваш экран!`;
+        document.getElementById('ice-taps').innerText = iceHp;
+        const ov = document.getElementById('frost-overlay'); ov.style.opacity = '1'; ov.style.display = 'flex';
+    }
+    function tapIce() {
+        if (iceHp <= 0) return;
+        iceHp--;
+        document.getElementById('ice-taps').innerText = iceHp;
+        const ov = document.getElementById('frost-overlay');
+        ov.style.opacity = String(0.35 + (iceHp / 8) * 0.65);
+        if (iceHp <= 0) ov.style.display = 'none';
+    }
+    function startPhoneTimer(sec) {
+        stopPhoneTimer();
+        const bar = document.getElementById('phone-timer-bar'), txt = document.getElementById('phone-timer-text'), fill = document.getElementById('phone-timer-fill');
+        if (!bar || !txt || !fill) return;
+        let left = sec;
+        bar.style.display = 'block'; txt.innerText = left + ' сек'; fill.style.width = '100%';
+        fill.style.background = 'linear-gradient(90deg, #06d6a0, #38bdf8)'; txt.style.color = '#fde68a';
+        phoneTimerInt = setInterval(() => {
+            left--;
+            if (left <= 0) { stopPhoneTimer(); return; }
+            txt.innerText = left + ' сек';
+            fill.style.width = Math.max(0, (left / sec) * 100) + '%';
+            if (left <= 5) { fill.style.background = 'linear-gradient(90deg, #ef4444, #f59e0b)'; txt.style.color = '#fca5a5'; }
+        }, 1000);
+    }
+    function stopPhoneTimer() { clearInterval(phoneTimerInt); const bar = document.getElementById('phone-timer-bar'); if (bar) bar.style.display = 'none'; }
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && joinConfirmed && Network.myId) Network.sendToHost({ type: 'SYNC_ME' });
+    });
+</script>
+</body>
+</html>
